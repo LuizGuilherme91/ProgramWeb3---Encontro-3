@@ -5,7 +5,7 @@
 FROM python:3.14-slim
 
 # A pasta de trabalho, dentro do contêiner.
-WORKDIR /codigo
+WORKDIR /app
 
 # Instale os pacotes do projeto, sem os de desenvolvimento (o pytest fica fora).
 COPY pyproject.toml poetry.lock* ./
