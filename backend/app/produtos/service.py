@@ -1,12 +1,9 @@
 from . import repository
 from .erros import (
-    CampoNaoEditavel,
     NomeJaCadastrado,
     ProdutoEmEstoque,
     ProdutoNaoEncontrado,
 )
-
-RN02_PROIBIDO = "em_estoque"
 
 
 def listar(db, usuario, nome=None, em_estoque=None):
@@ -34,9 +31,6 @@ def atualizar(db, usuario, produto_id, mudancas):
     if novo_nome and novo_nome != produto.nome:
         if repository.buscar_por_nome(db, usuario.id, novo_nome):
             raise NomeJaCadastrado(f"Ja existe um produto chamado {novo_nome}")
-
-    if RN02_PROIBIDO in mudancas:
-        raise CampoNaoEditavel("em_estoque nao se edita pelo catalogo")
 
     return repository.atualizar(db, produto, mudancas)
 

@@ -52,9 +52,14 @@ class ProdutoService {
     }
   }
 
-  Future<Produto> criar(String nome, double preco) async {
+  Future<Produto> criar(String nome, double preco, {bool? emEstoque}) async {
     try {
-      return await repositorio.criar(sessao.token!, nome, preco);
+      return await repositorio.criar(
+        sessao.token!,
+        nome,
+        preco,
+        emEstoque: emEstoque,
+      );
     } on RecusaDaApi catch (e) {
       throw ErroDeProdutos(e.mensagem);
     } on Exception {
@@ -64,9 +69,20 @@ class ProdutoService {
     }
   }
 
-  Future<Produto> atualizar(int id, String nome, double preco) async {
+  Future<Produto> atualizar(
+    int id,
+    String nome,
+    double preco, {
+    bool? emEstoque,
+  }) async {
     try {
-      return await repositorio.atualizar(sessao.token!, id, nome, preco);
+      return await repositorio.atualizar(
+        sessao.token!,
+        id,
+        nome,
+        preco,
+        emEstoque: emEstoque,
+      );
     } on RecusaDaApi catch (e) {
       throw ErroDeProdutos(e.mensagem);
     } on Exception {

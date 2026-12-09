@@ -54,14 +54,23 @@ class ProdutoRepository {
   }
 
   // POST /produtos/: o produto novo vai em JSON no corpo e o token no cabeçalho.
-  Future<Produto> criar(String token, String nome, double preco) async {
+  Future<Produto> criar(
+    String token,
+    String nome,
+    double preco, {
+    bool? emEstoque,
+  }) async {
     final resposta = await cliente.post(
       Uri.parse('$enderecoDaApi/produtos/'),
       headers: {
         'Authorization': 'Bearer $token',
         'Content-Type': 'application/json',
       },
-      body: jsonEncode({'nome': nome, 'preco': preco}),
+      body: jsonEncode({
+        'nome': nome,
+        'preco': preco,
+        if (emEstoque != null) 'em_estoque': emEstoque,
+      }),
     );
     if (resposta.statusCode != 201) {
       throw RecusaDaApi(resposta.statusCode, _frase(resposta.body));
@@ -69,20 +78,25 @@ class ProdutoRepository {
     return Produto.fromJson(jsonDecode(resposta.body));
   }
 
-  // PATCH /produtos/{id}: só o que o formulário edita, nome e preço.
+  // PATCH /produtos/{id}: nome, preço e (se informado) em_estoque.
   Future<Produto> atualizar(
     String token,
     int id,
     String nome,
-    double preco,
-  ) async {
+    double preco, {
+    bool? emEstoque,
+  }) async {
     final resposta = await cliente.patch(
       Uri.parse('$enderecoDaApi/produtos/$id'),
       headers: {
         'Authorization': 'Bearer $token',
         'Content-Type': 'application/json',
       },
-      body: jsonEncode({'nome': nome, 'preco': preco}),
+      body: jsonEncode({
+        'nome': nome,
+        'preco': preco,
+        if (emEstoque != null) 'em_estoque': emEstoque,
+      }),
     );
     if (resposta.statusCode != 200) {
       throw RecusaDaApi(resposta.statusCode, _frase(resposta.body));

@@ -21,6 +21,7 @@ class _FormularioScreenState extends State<FormularioScreen> {
   final chave = GlobalKey<FormState>();
   final nome = TextEditingController();
   final preco = TextEditingController();
+  bool emEstoque = true;
   bool salvando = false;
   String? erro;
 
@@ -30,6 +31,7 @@ class _FormularioScreenState extends State<FormularioScreen> {
     if (widget.produto != null) {
       nome.text = widget.produto!.nome;
       preco.text = widget.produto!.preco.toStringAsFixed(2);
+      emEstoque = widget.produto!.emEstoque;
     }
   }
 
@@ -45,12 +47,17 @@ class _FormularioScreenState extends State<FormularioScreen> {
     final valorPreco = double.parse(preco.text.trim().replaceAll(',', '.'));
     try {
       if (widget.produto == null) {
-        await servico.criar(nome.text.trim(), valorPreco);
+        await servico.criar(
+          nome.text.trim(),
+          valorPreco,
+          emEstoque: emEstoque ? null : false,
+        );
       } else {
         await servico.atualizar(
           widget.produto!.id,
           nome.text.trim(),
           valorPreco,
+          emEstoque: emEstoque == widget.produto!.emEstoque ? null : emEstoque,
         );
       }
     } on ErroDeProdutos catch (e) {
@@ -123,6 +130,15 @@ class _FormularioScreenState extends State<FormularioScreen> {
                       }
                       return null;
                     },
+                  ),
+                  const SizedBox(height: 16),
+                  SwitchListTile(
+                    title: const Text('Em estoque'),
+                    contentPadding: EdgeInsets.zero,
+                    value: emEstoque,
+                    onChanged: salvando
+                        ? null
+                        : (valor) => setState(() => emEstoque = valor),
                   ),
                   if (erro != null) ...[
                     const SizedBox(height: 16),
