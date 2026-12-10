@@ -9,7 +9,7 @@ logger = logging.getLogger("produtos.repository")
 
 
 class ProdutoRepositoryDecorator(ProdutoRepository):
-    """Base Decorator: envolve um ProdutoRepository e delega as operacoes."""
+    """Base Decorator: guarda o repositorio original e repassa todas as chamadas."""
 
     def __init__(self, repository: ProdutoRepository):
         self._repository = repository
@@ -40,19 +40,61 @@ class ProdutoRepositoryDecorator(ProdutoRepository):
 
 
 class LoggingProdutoRepositoryDecorator(ProdutoRepositoryDecorator):
-    """ConcreteDecorator: registra operacao e tempo de execucao sem alterar o repositorio."""
+    """ConcreteDecorator 1: registra cada operacao feita no repositorio."""
 
     def __init__(self, repository: ProdutoRepository):
         super().__init__(repository)
         self.registros: list[str] = []
 
-    def _executar_com_log(self, operacao: str, acao):
+    def _registrar(self, operacao: str) -> None:
+        mensagem = f"[LoggingDecorator] {operacao}"
+        self.registros.append(mensagem)
+        logger.info(mensagem)
+
+    def listar(
+        self,
+        dono_id: int,
+        nome: str | None = None,
+        em_estoque: bool | None = None,
+        estrategia: OrdenacaoProdutoStrategy | None = None,
+    ) -> list[Produto]:
+        self._registrar(f"listar(dono_id={dono_id})")
+        return self._repository.listar(dono_id, nome, em_estoque, estrategia)
+
+    def buscar(self, produto_id: int) -> Produto | None:
+        self._registrar(f"buscar(id={produto_id})")
+        return self._repository.buscar(produto_id)
+
+    def criar(self, dados: dict) -> Produto:
+        self._registrar(f"criar(nome={dados.get('nome')})")
+        return self._repository.criar(dados)
+
+    def buscar_por_nome(self, dono_id: int, nome: str) -> Produto | None:
+        self._registrar(f"buscar_por_nome(nome={nome})")
+        return self._repository.buscar_por_nome(dono_id, nome)
+
+    def atualizar(self, produto: Produto, mudancas: dict) -> Produto:
+        self._registrar(f"atualizar(id={produto.id})")
+        return self._repository.atualizar(produto, mudancas)
+
+    def apagar(self, produto: Produto) -> None:
+        self._registrar(f"apagar(id={produto.id})")
+        self._repository.apagar(produto)
+
+
+class TempoExecucaoProdutoRepositoryDecorator(ProdutoRepositoryDecorator):
+    """ConcreteDecorator 2: mede o tempo de execucao em ms de cada operacao."""
+
+    def __init__(self, repository: ProdutoRepository):
+        super().__init__(repository)
+        self.tempos_ms: list[tuple[str, float]] = []
+
+    def _medir(self, operacao: str, acao):
         inicio = time.perf_counter()
         resultado = acao()
         duracao_ms = (time.perf_counter() - inicio) * 1000
-        mensagem = f"[RepositoryDecorator] {operacao} concluida em {duracao_ms:.2f}ms"
-        self.registros.append(mensagem)
-        logger.info(mensagem)
+        self.tempos_ms.append((operacao, duracao_ms))
+        logger.info("[TempoDecorator] %s levou %.2fms", operacao, duracao_ms)
         return resultado
 
     def listar(
@@ -62,39 +104,28 @@ class LoggingProdutoRepositoryDecorator(ProdutoRepositoryDecorator):
         em_estoque: bool | None = None,
         estrategia: OrdenacaoProdutoStrategy | None = None,
     ) -> list[Produto]:
-        return self._executar_com_log(
+        return self._medir(
             "listar",
-            lambda: super(LoggingProdutoRepositoryDecorator, self).listar(
-                dono_id, nome, em_estoque, estrategia
-            ),
+            lambda: self._repository.listar(dono_id, nome, em_estoque, estrategia),
         )
 
     def buscar(self, produto_id: int) -> Produto | None:
-        return self._executar_com_log(
-            f"buscar(id={produto_id})",
-            lambda: super(LoggingProdutoRepositoryDecorator, self).buscar(produto_id),
-        )
+        return self._medir("buscar", lambda: self._repository.buscar(produto_id))
 
     def criar(self, dados: dict) -> Produto:
-        return self._executar_com_log(
-            f"criar(nome={dados.get('nome')})",
-            lambda: super(LoggingProdutoRepositoryDecorator, self).criar(dados),
-        )
+        return self._medir("criar", lambda: self._repository.criar(dados))
 
     def buscar_por_nome(self, dono_id: int, nome: str) -> Produto | None:
-        return self._executar_com_log(
-            f"buscar_por_nome(nome={nome})",
-            lambda: super(LoggingProdutoRepositoryDecorator, self).buscar_por_nome(dono_id, nome),
+        return self._medir(
+            "buscar_por_nome",
+            lambda: self._repository.buscar_por_nome(dono_id, nome),
         )
 
     def atualizar(self, produto: Produto, mudancas: dict) -> Produto:
-        return self._executar_com_log(
-            f"atualizar(id={produto.id})",
-            lambda: super(LoggingProdutoRepositoryDecorator, self).atualizar(produto, mudancas),
+        return self._medir(
+            "atualizar",
+            lambda: self._repository.atualizar(produto, mudancas),
         )
 
     def apagar(self, produto: Produto) -> None:
-        self._executar_com_log(
-            f"apagar(id={produto.id})",
-            lambda: super(LoggingProdutoRepositoryDecorator, self).apagar(produto),
-        )
+        self._medir("apagar", lambda: self._repository.apagar(produto))

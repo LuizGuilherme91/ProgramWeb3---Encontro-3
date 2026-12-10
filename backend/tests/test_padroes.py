@@ -2,16 +2,15 @@
 
 import pytest
 
-from app.produtos.decorators import LoggingProdutoRepositoryDecorator, ProdutoRepositoryDecorator
-from app.produtos.erros import OrdenacaoDesconhecida
-from app.produtos.observers import (
-    AuditoriaProdutoObserver,
-    EventoProduto,
-    MetricasProdutoObserver,
-    ProdutoEventSubject,
-    auditoria_observer,
-    metricas_observer,
+from app.produtos.controller import auditoria_observer, metricas_observer
+from app.produtos.decorators import (
+    LoggingProdutoRepositoryDecorator,
+    ProdutoRepositoryDecorator,
+    TempoExecucaoProdutoRepositoryDecorator,
 )
+from app.produtos.erros import OrdenacaoDesconhecida
+from app.produtos.eventos import EventoProduto, ProdutoEventSubject
+from app.produtos.observers import AuditoriaProdutoObserver, MetricasProdutoObserver
 from app.produtos.repository import ProdutoRepository
 from app.produtos.strategies import (
     OrdenacaoProdutoStrategy,
@@ -69,7 +68,7 @@ class _FakeProdutoRepository(ProdutoRepository):
 
     def buscar(self, produto_id):
         self.chamadas.append("buscar")
-        return None
+        return {"id": produto_id}
 
     def criar(self, dados):
         self.chamadas.append("criar")
@@ -87,20 +86,36 @@ class _FakeProdutoRepository(ProdutoRepository):
         self.chamadas.append("apagar")
 
 
-def test_decorator_delega_chamadas_e_registra_logs():
+def test_decorator_delega_preserva_retorno_e_registra_logs():
     fake = _FakeProdutoRepository()
     decorado = LoggingProdutoRepositoryDecorator(fake)
 
     assert isinstance(decorado, ProdutoRepository)
     assert isinstance(decorado, ProdutoRepositoryDecorator)
 
-    decorado.listar(dono_id=1)
-    decorado.criar({"nome": "Monitor", "preco": 1200.0})
+    encontrado = decorado.buscar(7)
+    criado = decorado.criar({"nome": "Monitor", "preco": 1200.0})
 
-    assert fake.chamadas == ["listar", "criar"]
-    assert len(decorado.registros) == 2
-    assert "listar" in decorado.registros[0]
+    assert encontrado == {"id": 7}
+    assert criado == {"nome": "Monitor", "preco": 1200.0}
+    assert fake.chamadas == ["buscar", "criar"]
+    assert "buscar(id=7)" in decorado.registros[0]
     assert "criar(nome=Monitor)" in decorado.registros[1]
+
+
+def test_decorator_empilhado_combina_log_e_tempo_de_execucao():
+    fake = _FakeProdutoRepository()
+    com_tempo = TempoExecucaoProdutoRepositoryDecorator(fake)
+    empilhado = LoggingProdutoRepositoryDecorator(com_tempo)
+
+    resposta = empilhado.buscar(42)
+
+    assert resposta == {"id": 42}
+    assert fake.chamadas == ["buscar"]
+    assert len(empilhado.registros) == 1
+    assert len(com_tempo.tempos_ms) == 1
+    assert com_tempo.tempos_ms[0][0] == "buscar"
+    assert com_tempo.tempos_ms[0][1] >= 0
 
 
 # --- 3. OBSERVER ---

@@ -3,7 +3,7 @@ from .erros import (
     ProdutoEmEstoque,
     ProdutoNaoEncontrado,
 )
-from .observers import EventoProduto, ProdutoEventSubject, produto_event_subject
+from .eventos import EventoProduto, ProdutoEventSubject
 from .repository import ProdutoRepository
 from .strategies import obter_estrategia_ordenacao
 
@@ -17,7 +17,7 @@ class ProdutoService:
         event_subject: ProdutoEventSubject | None = None,
     ):
         self._repository = repository
-        self._event_subject = event_subject or produto_event_subject
+        self._event_subject = event_subject or ProdutoEventSubject()
 
     def _emitir_evento(self, tipo: str, produto) -> None:
         evento = EventoProduto(

@@ -5,8 +5,12 @@ from ..database import get_db
 from ..seguranca import get_current_user
 from ..usuarios.models import Usuario
 
-from .decorators import LoggingProdutoRepositoryDecorator
-from .observers import produto_event_subject
+from .decorators import (
+    LoggingProdutoRepositoryDecorator,
+    TempoExecucaoProdutoRepositoryDecorator,
+)
+from .eventos import ProdutoEventSubject
+from .observers import AuditoriaProdutoObserver, MetricasProdutoObserver
 from .repository import SqlAlchemyProdutoRepository
 from .schemas import ProdutoAtualizar, ProdutoCriar, ProdutoPublico
 from .service import ProdutoService
@@ -17,11 +21,20 @@ router = APIRouter(
     dependencies=[Depends(get_current_user)],
 )
 
+# Montagem do Observer: inscreve os interessados no publicador de eventos.
+auditoria_observer = AuditoriaProdutoObserver()
+metricas_observer = MetricasProdutoObserver()
+
+produto_event_subject = ProdutoEventSubject()
+produto_event_subject.inscrever(auditoria_observer)
+produto_event_subject.inscrever(metricas_observer)
+
 
 def get_produto_service(db: Session = Depends(get_db)) -> ProdutoService:
-    """Monta a cadeia de dependencias com o Repository envolvido pelo Decorator e o Subject do Observer."""
+    """Monta a cadeia com Decorators empilhados sobre o Repository e o Subject do Observer."""
     repositorio_base = SqlAlchemyProdutoRepository(db)
-    repositorio_decorado = LoggingProdutoRepositoryDecorator(repositorio_base)
+    repositorio_com_tempo = TempoExecucaoProdutoRepositoryDecorator(repositorio_base)
+    repositorio_decorado = LoggingProdutoRepositoryDecorator(repositorio_com_tempo)
     return ProdutoService(
         repository=repositorio_decorado,
         event_subject=produto_event_subject,
