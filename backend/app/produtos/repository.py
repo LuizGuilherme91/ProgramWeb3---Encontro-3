@@ -1,50 +1,90 @@
+from abc import ABC, abstractmethod
 from sqlalchemy.orm import Session
 
 from .models import Produto
+from .strategies import OrdenacaoProdutoStrategy, OrdenarPorNomeStrategy
 
 
-def listar(
-    db: Session,
-    dono_id: int,
-    nome: str | None = None,
-    em_estoque: bool | None = None,
-):
-    consulta = db.query(Produto).filter(Produto.dono_id == dono_id)
-    if nome:
-        consulta = consulta.filter(Produto.nome.ilike(f"%{nome}%"))
-    if em_estoque is not None:
-        consulta = consulta.filter(Produto.em_estoque == em_estoque)
-    return consulta.order_by(Produto.nome).all()
+class ProdutoRepository(ABC):
+    """Interface Component do repositorio de produtos."""
+
+    @abstractmethod
+    def listar(
+        self,
+        dono_id: int,
+        nome: str | None = None,
+        em_estoque: bool | None = None,
+        estrategia: OrdenacaoProdutoStrategy | None = None,
+    ) -> list[Produto]:
+        pass
+
+    @abstractmethod
+    def buscar(self, produto_id: int) -> Produto | None:
+        pass
+
+    @abstractmethod
+    def criar(self, dados: dict) -> Produto:
+        pass
+
+    @abstractmethod
+    def buscar_por_nome(self, dono_id: int, nome: str) -> Produto | None:
+        pass
+
+    @abstractmethod
+    def atualizar(self, produto: Produto, mudancas: dict) -> Produto:
+        pass
+
+    @abstractmethod
+    def apagar(self, produto: Produto) -> None:
+        pass
 
 
-def buscar(db: Session, produto_id: int):
-    return db.query(Produto).filter(Produto.id == produto_id).first()
+class SqlAlchemyProdutoRepository(ProdutoRepository):
+    """ConcreteComponent: implementacao real persistindo via SQLAlchemy."""
 
+    def __init__(self, db: Session):
+        self._db = db
 
-def criar(db: Session, dados: dict):
-    produto = Produto(**dados)
-    db.add(produto)
-    db.commit()
-    db.refresh(produto)
-    return produto
+    def listar(
+        self,
+        dono_id: int,
+        nome: str | None = None,
+        em_estoque: bool | None = None,
+        estrategia: OrdenacaoProdutoStrategy | None = None,
+    ) -> list[Produto]:
+        consulta = self._db.query(Produto).filter(Produto.dono_id == dono_id)
+        if nome:
+            consulta = consulta.filter(Produto.nome.ilike(f"%{nome}%"))
+        if em_estoque is not None:
+            consulta = consulta.filter(Produto.em_estoque == em_estoque)
 
+        estrategia_ativa = estrategia or OrdenarPorNomeStrategy()
+        return estrategia_ativa.ordenar(consulta).all()
 
-def buscar_por_nome(db: Session, dono_id: int, nome: str):
-    return (
-        db.query(Produto)
-        .filter(Produto.dono_id == dono_id, Produto.nome == nome)
-        .first()
-    )
+    def buscar(self, produto_id: int) -> Produto | None:
+        return self._db.query(Produto).filter(Produto.id == produto_id).first()
 
+    def criar(self, dados: dict) -> Produto:
+        produto = Produto(**dados)
+        self._db.add(produto)
+        self._db.commit()
+        self._db.refresh(produto)
+        return produto
 
-def atualizar(db: Session, produto: Produto, mudancas: dict):
-    for campo, valor in mudancas.items():
-        setattr(produto, campo, valor)
-    db.commit()
-    db.refresh(produto)
-    return produto
+    def buscar_por_nome(self, dono_id: int, nome: str) -> Produto | None:
+        return (
+            self._db.query(Produto)
+            .filter(Produto.dono_id == dono_id, Produto.nome == nome)
+            .first()
+        )
 
+    def atualizar(self, produto: Produto, mudancas: dict) -> Produto:
+        for campo, valor in mudancas.items():
+            setattr(produto, campo, valor)
+        self._db.commit()
+        self._db.refresh(produto)
+        return produto
 
-def apagar(db: Session, produto: Produto):
-    db.delete(produto)
-    db.commit()
+    def apagar(self, produto: Produto) -> None:
+        self._db.delete(produto)
+        self._db.commit()
