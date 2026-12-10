@@ -1,3 +1,4 @@
+import logging
 import os
 
 from fastapi import FastAPI, Request
@@ -5,8 +6,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .produtos import controller as produtos_controller
-from .produtos.erros import ErroDeProduto, ProdutoNaoEncontrado
+from .produtos.erros import (
+    ErroDeProduto,
+    OrdenacaoDesconhecida,
+    ProdutoNaoEncontrado,
+)
 from .usuarios import controller as usuarios_controller
+
+logging.basicConfig(level=logging.INFO)
 
 app = FastAPI(title="API de Gestão de Produtos", version="0.3.0")
 
@@ -24,5 +31,10 @@ app.include_router(produtos_controller.router)
 
 @app.exception_handler(ErroDeProduto)
 def traduzir_recusa(request: Request, erro: ErroDeProduto):
-    codigo = 404 if isinstance(erro, ProdutoNaoEncontrado) else 409
+    if isinstance(erro, ProdutoNaoEncontrado):
+        codigo = 404
+    elif isinstance(erro, OrdenacaoDesconhecida):
+        codigo = 422
+    else:
+        codigo = 409
     return JSONResponse(status_code=codigo, content={"detail": str(erro)})

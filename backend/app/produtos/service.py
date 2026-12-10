@@ -5,7 +5,7 @@ from .erros import (
 )
 from .observers import EventoProduto, ProdutoEventSubject, produto_event_subject
 from .repository import ProdutoRepository
-from .strategies import OrdenacaoProdutoStrategy, OrdenarPorNomeStrategy
+from .strategies import obter_estrategia_ordenacao
 
 
 class ProdutoService:
@@ -34,10 +34,10 @@ class ProdutoService:
         usuario,
         nome: str | None = None,
         em_estoque: bool | None = None,
-        estrategia: OrdenacaoProdutoStrategy | None = None,
+        ordenar: str = "nome",
     ):
-        estrategia_ativa = estrategia or OrdenarPorNomeStrategy()
-        return self._repository.listar(usuario.id, nome, em_estoque, estrategia_ativa)
+        estrategia = obter_estrategia_ordenacao(ordenar)
+        return self._repository.listar(usuario.id, nome, em_estoque, estrategia)
 
     def buscar(self, usuario, produto_id: int):
         produto = self._repository.buscar(produto_id)

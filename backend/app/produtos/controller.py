@@ -1,4 +1,3 @@
-from typing import Literal
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -11,7 +10,6 @@ from .observers import produto_event_subject
 from .repository import SqlAlchemyProdutoRepository
 from .schemas import ProdutoAtualizar, ProdutoCriar, ProdutoPublico
 from .service import ProdutoService
-from .strategies import obter_estrategia_ordenacao
 
 router = APIRouter(
     prefix="/produtos",
@@ -34,12 +32,11 @@ def get_produto_service(db: Session = Depends(get_db)) -> ProdutoService:
 def listar(
     nome: str | None = None,
     em_estoque: bool | None = None,
-    ordenar: Literal["nome", "menor_preco", "maior_preco", "id"] = "nome",
+    ordenar: str = "nome",
     usuario: Usuario = Depends(get_current_user),
     produto_service: ProdutoService = Depends(get_produto_service),
 ):
-    estrategia = obter_estrategia_ordenacao(ordenar)
-    return produto_service.listar(usuario, nome, em_estoque, estrategia)
+    return produto_service.listar(usuario, nome, em_estoque, ordenar)
 
 
 @router.post("/", response_model=ProdutoPublico, status_code=201)

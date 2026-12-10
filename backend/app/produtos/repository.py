@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from sqlalchemy.orm import Session
 
 from .models import Produto
-from .strategies import OrdenacaoProdutoStrategy, OrdenarPorNomeStrategy
+from .strategies import OrdenacaoProdutoStrategy
 
 
 class ProdutoRepository(ABC):
@@ -58,8 +58,9 @@ class SqlAlchemyProdutoRepository(ProdutoRepository):
         if em_estoque is not None:
             consulta = consulta.filter(Produto.em_estoque == em_estoque)
 
-        estrategia_ativa = estrategia or OrdenarPorNomeStrategy()
-        return estrategia_ativa.ordenar(consulta).all()
+        if estrategia is not None:
+            consulta = estrategia.ordenar(consulta)
+        return consulta.all()
 
     def buscar(self, produto_id: int) -> Produto | None:
         return self._db.query(Produto).filter(Produto.id == produto_id).first()

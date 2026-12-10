@@ -1,6 +1,9 @@
 """Testes dedicados aos 3 padroes GoF: Strategy, Decorator e Observer."""
 
+import pytest
+
 from app.produtos.decorators import LoggingProdutoRepositoryDecorator, ProdutoRepositoryDecorator
+from app.produtos.erros import OrdenacaoDesconhecida
 from app.produtos.observers import (
     AuditoriaProdutoObserver,
     EventoProduto,
@@ -14,7 +17,6 @@ from app.produtos.strategies import (
     OrdenacaoProdutoStrategy,
     OrdenarPorMaiorPrecoStrategy,
     OrdenarPorMenorPrecoStrategy,
-    OrdenarPorNomeStrategy,
     obter_estrategia_ordenacao,
 )
 from tests.test_produtos import entrar
@@ -41,7 +43,18 @@ def test_strategy_instancias_implementam_interface_abstrata():
     assert isinstance(obter_estrategia_ordenacao("nome"), OrdenacaoProdutoStrategy)
     assert isinstance(obter_estrategia_ordenacao("menor_preco"), OrdenarPorMenorPrecoStrategy)
     assert isinstance(obter_estrategia_ordenacao("maior_preco"), OrdenarPorMaiorPrecoStrategy)
-    assert isinstance(obter_estrategia_ordenacao("invalido"), OrdenarPorNomeStrategy)
+
+    with pytest.raises(OrdenacaoDesconhecida):
+        obter_estrategia_ordenacao("invalido")
+
+
+def test_strategy_criterio_desconhecido_devolve_422(cliente):
+    ana = entrar(cliente, "strategy422@ifg.edu.br")
+
+    resposta = cliente.get("/produtos/", params={"ordenar": "invalido"}, headers=ana)
+
+    assert resposta.status_code == 422
+    assert "aceitas" in resposta.json()["detail"]
 
 
 # --- 2. DECORATOR ---

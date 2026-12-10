@@ -16,3 +16,7 @@ class CampoNaoEditavel(ErroDeProduto):
 
 class ProdutoEmEstoque(ErroDeProduto):
     """Nao se apaga produto que ainda consta em estoque."""
+
+
+class OrdenacaoDesconhecida(ErroDeProduto):
+    """Pediram um criterio de ordenacao que nao existe."""
